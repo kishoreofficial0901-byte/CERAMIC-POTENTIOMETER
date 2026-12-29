@@ -198,6 +198,7 @@ class KilnScene {
 
   /**
    * Returns true if the given canvas point is within `radius` px of any floor thermal crack.
+   * Uses live shifted crack positions in ADVANCED mode.
    * @param {number} x
    * @param {number} y
    * @param {number} [radius=16]
@@ -206,9 +207,10 @@ class KilnScene {
     if (this.beginnerMode) return false;
     const r2 = radius * radius;
     for (const crack of this.floorCracks) {
-      for (let i = 0; i < crack.pts.length - 1; i++) {
-        const a = crack.pts[i];
-        const b = crack.pts[i + 1];
+      const pts = this._getActiveCrackPoints(crack);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const len2 = dx * dx + dy * dy;
@@ -224,6 +226,15 @@ class KilnScene {
       }
     }
     return false;
+  }
+
+  _getActiveCrackPoints(crack) {
+    const shiftX = Math.sin(this.time * 0.48 + crack.phase) * 26;
+    const spread = 1 + Math.sin(this.time * 0.72 + crack.phase * 1.3) * 0.14;
+    return crack.pts.map((pt, idx) => ({
+      x: Math.max(this.chamberLeft - 10, Math.min(this.chamberRight + 10, pt.x + shiftX * (0.4 + idx * 0.1))),
+      y: Math.min(this.floorY + 54, this.floorY + (pt.y - this.floorY) * spread),
+    }));
   }
 
   /**
@@ -704,9 +715,10 @@ class KilnScene {
       const pulse = 0.78 + Math.sin(this.time * 4.2 + crack.phase) * 0.22;
       const intensity = Math.min(1.2, glow * pulse);
 
+      const livePts = this._getActiveCrackPoints(crack);
       const trace = () => {
         ctx.beginPath();
-        crack.pts.forEach((pt, idx) => {
+        livePts.forEach((pt, idx) => {
           if (idx === 0) ctx.moveTo(pt.x, pt.y);
           else ctx.lineTo(pt.x, pt.y);
         });
