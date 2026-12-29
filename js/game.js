@@ -65,6 +65,9 @@ class Game {
     this.tutorialStep = 0; // 0: slide, 1: divide, 2: sync, 3: finish lap, 4: done
     this.tutorialHold = 0;
 
+    // Level 1 victory state
+    this.level1Won = false;
+
     this.ui = {};
     this._onResize = this.resize.bind(this);
     this._loop = this.loop.bind(this);
@@ -221,6 +224,16 @@ class Game {
 
   update(dt) {
     if (this.kiln) {
+      if (this.input.isKeyPressed("KeyR")) {
+        this.resetRace();
+        return;
+      }
+
+      if (this.level1Won) {
+        this._updateUI();
+        return;
+      }
+
       this.kiln.update(dt, this.input);
 
       // Smooth keyboard & mouse sliding on the central glaze potentiometer wiper
@@ -309,8 +322,31 @@ class Game {
         }
       }
 
+      // Level 1 victory condition: complete 3 laps with stable twin-motor control before time runs out
+      const lapsDone = Math.max(this.motorA.laps, this.motorB.laps);
+      if (lapsDone >= 3 && this.raceElapsed < this.raceDuration && this.syncScore >= 0.65) {
+        this.level1Won = true;
+      }
+
       this._updateUI();
     }
+  }
+
+  resetRace() {
+    this.level1Won = false;
+    this.raceElapsed = 0;
+    this.raceProgress = 0;
+    this.totalDistance = 0;
+    this.motorA.progress = 0;
+    this.motorA.laps = 0;
+    this.motorA.checkpoints = [false, false];
+    this.motorB.progress = 0;
+    this.motorB.laps = 0;
+    this.motorB.checkpoints = [false, false];
+    this.vehicle.progress = 0;
+    this.vehicle.onCrack = false;
+    this.balance = 0.5;
+    if (this.pot) this.pot.targetBalance = 0.5;
   }
 
   _updateUI() {
@@ -548,6 +584,40 @@ class Game {
     ctx.textAlign = "center";
     ctx.fillText(tipText, this.width / 2, this.height - 28);
     ctx.textAlign = "left";
+
+    // Level 1 victory overlay
+    if (this.level1Won) {
+      ctx.fillStyle = "rgba(8, 12, 16, 0.82)";
+      ctx.fillRect(0, 0, this.width, this.height);
+
+      ctx.fillStyle = "rgba(18, 36, 26, 0.96)";
+      ctx.strokeStyle = "#4ade80";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(this.width / 2 - 210, this.height / 2 - 86, 420, 172, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#4ade80";
+      ctx.font = "bold 24px system-ui, sans-serif";
+      ctx.fillText("LEVEL 1 COMPLETE!", this.width / 2, this.height / 2 - 42);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "13px monospace";
+      ctx.fillText(
+        `TIME: ${this.raceElapsed.toFixed(1)}s  |  DIST: ${this.totalDistance.toFixed(1)}m  |  SYNC: ${Math.round(this.syncScore * 100)}%`,
+        this.width / 2,
+        this.height / 2 - 6
+      );
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillText(`CALIBRATIONS COMPLETED: ${this.calCompleted}`, this.width / 2, this.height / 2 + 22);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "12px system-ui, sans-serif";
+      ctx.fillText("Press R to race again, or switch to ADVANCED mode.", this.width / 2, this.height / 2 + 56);
+      ctx.textAlign = "left";
+    }
 
     ctx.restore();
   }
