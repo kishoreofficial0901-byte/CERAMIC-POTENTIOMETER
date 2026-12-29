@@ -27,6 +27,7 @@ class Game {
     this._fpsFrames = 0;
 
     this.input = new InputHandler(this.canvas);
+    this.divider = new VoltageDivider({ supplyVoltage: 24.0, totalResistance: 10.0 });
     this.kiln = null;
     this.pot = null;
 
@@ -210,33 +211,25 @@ class Game {
     const rightShare = 100 - leftShare;
     this.ui.potBalanceVal.textContent = `${leftShare} / ${rightShare}`;
 
-    // Twin motor power levels
-    const motorA = Math.min(100, Math.round(activeHeat * (1.25 - this.balance * 0.5) * 85));
-    const motorB = Math.min(100, Math.round(activeHeat * (0.75 + this.balance * 0.5) * 85));
-    this.ui.motorAVal.textContent = `${motorA}%`;
-    this.ui.motorBVal.textContent = `${motorB}%`;
-    this.ui.motorAFill.style.width = `${motorA}%`;
-    this.ui.motorBFill.style.width = `${motorB}%`;
+    // Compute voltage division directly from wiper position & throttle
+    const v = this.divider.compute(this.balance, activeHeat);
+    this.voltageA = v.voltageA;
+    this.voltageB = v.voltageB;
+    this.voltageLoss = v.lossVoltage;
+
+    // Twin motor power levels driven by divided voltage
+    this.ui.motorAVal.textContent = `${v.motorAPct}%`;
+    this.ui.motorBVal.textContent = `${v.motorBPct}%`;
+    this.ui.motorAFill.style.width = `${v.motorAPct}%`;
+    this.ui.motorBFill.style.width = `${v.motorBPct}%`;
 
     // Voltage distribution across 24.0 V supply
-    const totalMotorShare = Math.min(0.92, 0.48 + activeHeat * 0.34);
-    const vA = this.supplyVoltage * totalMotorShare * (1 - this.balance * 0.65);
-    const vB = this.supplyVoltage * totalMotorShare * (0.35 + this.balance * 0.65);
-    const norm = vA + vB;
-    const busA = norm > 0 ? (vA / norm) * (this.supplyVoltage * totalMotorShare) : 0;
-    const busB = norm > 0 ? (vB / norm) * (this.supplyVoltage * totalMotorShare) : 0;
-    const busLoss = Math.max(0, this.supplyVoltage - busA - busB);
-
-    this.voltageA = busA;
-    this.voltageB = busB;
-    this.voltageLoss = busLoss;
-
-    this.ui.voltAVal.textContent = `${busA.toFixed(1)}V`;
-    this.ui.voltBVal.textContent = `${busB.toFixed(1)}V`;
-    this.ui.voltLossVal.textContent = `${busLoss.toFixed(1)}V`;
-    this.ui.voltSegA.style.width = `${(busA / this.supplyVoltage) * 100}%`;
-    this.ui.voltSegB.style.width = `${(busB / this.supplyVoltage) * 100}%`;
-    this.ui.voltSegLoss.style.width = `${(busLoss / this.supplyVoltage) * 100}%`;
+    this.ui.voltAVal.textContent = `${v.voltageA.toFixed(1)}V`;
+    this.ui.voltBVal.textContent = `${v.voltageB.toFixed(1)}V`;
+    this.ui.voltLossVal.textContent = `${v.lossVoltage.toFixed(1)}V`;
+    this.ui.voltSegA.style.width = `${(v.voltageA / v.supplyVoltage) * 100}%`;
+    this.ui.voltSegB.style.width = `${(v.voltageB / v.supplyVoltage) * 100}%`;
+    this.ui.voltSegLoss.style.width = `${(v.lossVoltage / v.supplyVoltage) * 100}%`;
 
     // Thermal hazard status
     this.ui.tempReadout.textContent = `${tempC}°C`;
