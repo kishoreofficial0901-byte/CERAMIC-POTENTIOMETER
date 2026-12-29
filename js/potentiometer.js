@@ -179,6 +179,7 @@ class PotentiometerAssembly {
     ctx.stroke();
 
     // Glaze resistive tick marks along inner arc
+    const nodes = telemetry.advancedMode ? [0.2, 0.35, 0.5, 0.65, 0.8] : [0.25, 0.75];
     ctx.lineWidth = 1.5;
     for (let i = 0; i <= 10; i++) {
       const a = this.startAngle + (i / 10) * (this.endAngle - this.startAngle);
@@ -189,6 +190,17 @@ class PotentiometerAssembly {
       ctx.moveTo(this.cx + Math.cos(a) * r1, this.cy + Math.sin(a) * r1);
       ctx.lineTo(this.cx + Math.cos(a) * r2, this.cy + Math.sin(a) * r2);
       ctx.stroke();
+    }
+
+    // Highlighted potentiometer calibration nodes
+    for (const n of nodes) {
+      const na = this._balanceToAngle(n);
+      const nx = this.cx + Math.cos(na) * this.radius;
+      const ny = this.cy + Math.sin(na) * this.radius;
+      ctx.fillStyle = telemetry.advancedMode ? "#fb923c" : "#fde047";
+      ctx.beginPath();
+      ctx.arc(nx, ny, 4.5, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // Calibration target marker notch on outer arc

@@ -280,12 +280,14 @@ class Game {
       this.totalDistance += this.vehicle.speed * 18 * dt;
       this.raceElapsed = Math.min(this.raceDuration, this.raceElapsed + dt);
 
-      // Update active calibration challenge
+      // Update active calibration challenge (tighter tolerance in ADVANCED mode)
+      const isAdv = !this.kiln.beginnerMode;
       const current = this.challenges[this.challengeIdx];
       const err = Math.abs(this.balance - current.target);
-      this.calLocked = err <= 0.06;
+      const tolerance = isAdv ? 0.04 : 0.06;
+      this.calLocked = err <= tolerance;
       if (this.calLocked) {
-        this.calProgress = Math.min(1, this.calProgress + dt * 0.65);
+        this.calProgress = Math.min(1, this.calProgress + dt * (isAdv ? 0.5 : 0.65));
         if (this.calProgress >= 1) {
           this.calCompleted += 1;
           this.calProgress = 0;
@@ -478,6 +480,7 @@ class Game {
         supplyVoltage: this.supplyVoltage,
         targetBalance: this.challenges[this.challengeIdx].target,
         calLocked: this.calLocked,
+        advancedMode: !this.kiln.beginnerMode,
       });
     }
 
