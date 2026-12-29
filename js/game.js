@@ -28,10 +28,14 @@ class Game {
 
     this.input = new InputHandler(this.canvas);
     this.kiln = null;
+    this.pot = null;
 
     // Telemetry / racing state
     this.balance = 0.5; // 0 = full Left (Motor A), 1 = full Right (Motor B)
     this.supplyVoltage = 24.0;
+    this.voltageA = 9.4;
+    this.voltageB = 9.4;
+    this.voltageLoss = 5.2;
     this.raceProgress = 0; // 0..1
     this.raceElapsed = 0;
 
@@ -47,6 +51,7 @@ class Game {
     this.resize();
     window.addEventListener("resize", this._onResize);
     this.kiln = new KilnScene(this.width, this.height);
+    this.pot = new PotentiometerAssembly(this.width / 2, 316, 108);
     this._bindUI();
   }
 
@@ -174,6 +179,11 @@ class Game {
         this.balance = Math.min(1, this.balance + 0.55 * dt);
       }
 
+      // Direct drag on the central glaze potentiometer wiper
+      if (this.pot) {
+        this.balance = this.pot.update(dt, this.input, this.balance);
+      }
+
       // Advance racing progress based on balanced motor output
       const throttle = Math.min(1, this.kiln.heat + this.kiln.stokeBoost * 0.5);
       const efficiency = 1 - Math.abs(this.balance - 0.5) * 0.6;
@@ -224,6 +234,10 @@ class Game {
     const busB = norm > 0 ? (vB / norm) * (this.supplyVoltage * totalMotorShare) : 0;
     const busLoss = Math.max(0, this.supplyVoltage - busA - busB);
 
+    this.voltageA = busA;
+    this.voltageB = busB;
+    this.voltageLoss = busLoss;
+
     this.ui.voltAVal.textContent = `${busA.toFixed(1)}V`;
     this.ui.voltBVal.textContent = `${busB.toFixed(1)}V`;
     this.ui.voltLossVal.textContent = `${busLoss.toFixed(1)}V`;
@@ -262,6 +276,16 @@ class Game {
   render(ctx) {
     if (this.kiln) {
       this.kiln.render(ctx, this.input);
+    }
+
+    if (this.pot && this.kiln) {
+      this.pot.render(ctx, {
+        balance: this.balance,
+        heat: this.kiln.heat + this.kiln.stokeBoost,
+        voltageA: this.voltageA,
+        voltageB: this.voltageB,
+        supplyVoltage: this.supplyVoltage,
+      });
     }
 
     ctx.fillStyle = "rgba(203, 213, 225, 0.55)";
