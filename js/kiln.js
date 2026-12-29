@@ -826,8 +826,9 @@ class KilnScene {
   _drawRotatingSpotlight(ctx, glow) {
     const ox = this.cx;
     const oy = this.chamberTop - 16;
-    const sweepAngle = Math.PI / 2 + Math.sin(this.time * 0.65) * 0.62;
-    const halfCone = 0.22;
+    const sweepSpeed = this.beginnerMode ? 0.65 : 0.95;
+    const sweepAngle = Math.PI / 2 + Math.sin(this.time * sweepSpeed) * 0.68;
+    const halfCone = this.beginnerMode ? 0.24 : 0.19;
     const beamLen = 580;
 
     // 1. Darken outside the spotlight cone (gentle in beginner mode)
