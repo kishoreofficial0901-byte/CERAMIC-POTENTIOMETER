@@ -191,6 +191,21 @@ class PotentiometerAssembly {
       ctx.stroke();
     }
 
+    // Calibration target marker notch on outer arc
+    if (typeof telemetry.targetBalance === "number") {
+      const ta = this._balanceToAngle(telemetry.targetBalance);
+      const tx1 = this.cx + Math.cos(ta) * (this.radius + 11);
+      const ty1 = this.cy + Math.sin(ta) * (this.radius + 11);
+      const tx2 = this.cx + Math.cos(ta) * (this.radius + 24);
+      const ty2 = this.cy + Math.sin(ta) * (this.radius + 24);
+      ctx.strokeStyle = telemetry.calLocked ? "#4ade80" : "#fbbf24";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(tx1, ty1);
+      ctx.lineTo(tx2, ty2);
+      ctx.stroke();
+    }
+
     // 3. Voltage input lead (Vin) coming from below to the central hub
     ctx.strokeStyle = "#f59e0b";
     ctx.lineWidth = 3;

@@ -46,6 +46,19 @@ class Game {
     this.raceProgress = 0; // 0..1
     this.raceElapsed = 0;
 
+    // Calibration challenges (target balance 0..1 = left/right voltage split)
+    this.challenges = [
+      { name: "Balanced Run", target: 0.50 },
+      { name: "Left Bias Trim", target: 0.30 },
+      { name: "Right Bias Trim", target: 0.72 },
+      { name: "Precision Drift", target: 0.40 },
+      { name: "High Torque R", target: 0.80 },
+    ];
+    this.challengeIdx = 0;
+    this.calProgress = 0; // 0..1 hold progress
+    this.calCompleted = 0;
+    this.calLocked = false;
+
     this.ui = {};
     this._onResize = this.resize.bind(this);
     this._loop = this.loop.bind(this);
@@ -92,6 +105,12 @@ class Game {
       raceFill: $("race-fill"),
       racePct: $("race-pct"),
       raceTime: $("race-time"),
+      calBadge: $("cal-badge"),
+      calName: $("cal-name"),
+      calScore: $("cal-score"),
+      calTarget: $("cal-target"),
+      calPct: $("cal-pct"),
+      calFill: $("cal-fill"),
     };
 
     if (this.ui.potThrottle) {
@@ -216,6 +235,21 @@ class Game {
       this.raceProgress = Math.max(this.motorA.progress, this.motorB.progress);
       this.raceElapsed += dt;
 
+      // Update active calibration challenge
+      const current = this.challenges[this.challengeIdx];
+      const err = Math.abs(this.balance - current.target);
+      this.calLocked = err <= 0.06;
+      if (this.calLocked) {
+        this.calProgress = Math.min(1, this.calProgress + dt * 0.65);
+        if (this.calProgress >= 1) {
+          this.calCompleted += 1;
+          this.calProgress = 0;
+          this.challengeIdx = (this.challengeIdx + 1) % this.challenges.length;
+        }
+      } else {
+        this.calProgress = Math.max(0, this.calProgress - dt * 0.45);
+      }
+
       this._updateUI();
     }
   }
@@ -304,6 +338,21 @@ class Game {
     this.ui.raceFill.style.width = `${pct}%`;
     this.ui.racePct.textContent = `${pct}%`;
     this.ui.raceTime.textContent = `${mins}:${secs}`;
+
+    // Calibration challenge readout
+    const current = this.challenges[this.challengeIdx];
+    const tL = Math.round((1 - current.target) * 100);
+    const tR = 100 - tL;
+    const calPct = Math.round(this.calProgress * 100);
+    if (this.ui.calName) this.ui.calName.textContent = current.name;
+    if (this.ui.calScore) this.ui.calScore.textContent = `${this.calCompleted} DONE`;
+    if (this.ui.calTarget) this.ui.calTarget.textContent = `Target: ${tL} / ${tR}`;
+    if (this.ui.calPct) this.ui.calPct.textContent = `${calPct}%`;
+    if (this.ui.calFill) this.ui.calFill.style.width = `${calPct}%`;
+    if (this.ui.calBadge) {
+      this.ui.calBadge.textContent = this.calLocked ? "HOLDING..." : "LOCK TARGET";
+      this.ui.calBadge.className = this.calLocked ? "badge badge-normal" : "badge badge-caution";
+    }
   }
 
   render(ctx) {
@@ -318,6 +367,8 @@ class Game {
         voltageA: this.voltageA,
         voltageB: this.voltageB,
         supplyVoltage: this.supplyVoltage,
+        targetBalance: this.challenges[this.challengeIdx].target,
+        calLocked: this.calLocked,
       });
     }
 
