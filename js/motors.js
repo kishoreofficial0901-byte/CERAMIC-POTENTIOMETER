@@ -73,6 +73,7 @@ class TwinMotorVehicle {
     this.speed = 0;
     this.stability = 1.0;   // 0..1
     this.wobbleTime = 0;
+    this.onCrack = false;
   }
 
   /**
@@ -99,8 +100,12 @@ class TwinMotorVehicle {
     const targetHeading = diff * 0.42 + wobble;
     this.heading += (targetHeading - this.heading) * Math.min(1, dt * 8);
 
-    // Acceleration & effective forward speed (penalized slightly by poor stability)
-    const stabilityFactor = 0.65 + this.stability * 0.35;
+    // Acceleration & effective forward speed (penalized by poor stability or thermal crack contact)
+    const crackPenalty = this.onCrack ? 0.58 : 1.0;
+    if (this.onCrack) {
+      this.stability = Math.max(0.1, this.stability - dt * 1.4);
+    }
+    const stabilityFactor = (0.65 + this.stability * 0.35) * crackPenalty;
     this.speed = avgPower * stabilityFactor;
     this.progress = (this.progress + this.speed * 0.2 * dt) % 1;
   }
@@ -203,13 +208,28 @@ class MotorRaceTrack {
     ctx.restore();
   }
 
+  getVehicleWorldPos(vehicle) {
+    return {
+      x: this.x + 16 + vehicle.progress * (this.w - 32),
+      y: this.y + this.trackH / 2 + vehicle.lateral * 14,
+    };
+  }
+
   _drawVehicle(ctx, vehicle) {
-    const vx = this.x + 16 + vehicle.progress * (this.w - 32);
-    const vy = this.y + this.trackH / 2 + vehicle.lateral * 14;
+    const { x: vx, y: vy } = this.getVehicleWorldPos(vehicle);
 
     ctx.save();
     ctx.translate(vx, vy);
     ctx.rotate(vehicle.heading);
+
+    // Thermal crack hit spark halo
+    if (vehicle.onCrack) {
+      ctx.strokeStyle = "rgba(239, 68, 68, 0.9)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 17, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // Heat / thrust glow behind vehicle
     const glow = ctx.createRadialGradient(-14, 0, 1, -14, 0, 14);

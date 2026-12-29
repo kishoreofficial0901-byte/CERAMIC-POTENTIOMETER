@@ -196,6 +196,35 @@ class KilnScene {
   }
 
   /**
+   * Returns true if the given canvas point is within `radius` px of any floor thermal crack.
+   * @param {number} x
+   * @param {number} y
+   * @param {number} [radius=16]
+   */
+  isPointNearCrack(x, y, radius = 16) {
+    const r2 = radius * radius;
+    for (const crack of this.floorCracks) {
+      for (let i = 0; i < crack.pts.length - 1; i++) {
+        const a = crack.pts[i];
+        const b = crack.pts[i + 1];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const len2 = dx * dx + dy * dy;
+        let t = len2 > 0 ? ((x - a.x) * dx + (y - a.y) * dy) / len2 : 0;
+        t = Math.max(0, Math.min(1, t));
+        const px = a.x + t * dx;
+        const py = a.y + t * dy;
+        const ex = x - px;
+        const ey = y - py;
+        if (ex * ex + ey * ey <= r2) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
    * @param {number} dt
    * @param {InputHandler} input
    */

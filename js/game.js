@@ -220,6 +220,16 @@ class Game {
 
       this.motorA.update(dt, v.voltageA);
       this.motorB.update(dt, v.voltageB);
+
+      // Thermal crack collision check against the vehicle's current track position
+      const vPos = this.raceTrack ? this.raceTrack.getVehicleWorldPos(this.vehicle) : null;
+      this.vehicle.onCrack = vPos ? this.kiln.isPointNearCrack(vPos.x, vPos.y, 18) : false;
+      if (this.vehicle.onCrack) {
+        // Reduce motor efficiency slightly while crossing a dangerous crack
+        this.motorA.speed *= Math.max(0.5, 1 - dt * 0.9);
+        this.motorB.speed *= Math.max(0.5, 1 - dt * 0.9);
+      }
+
       this.vehicle.update(dt, this.motorA, this.motorB);
 
       // Synchronization logic: balance voltage/speed between both motors
@@ -322,7 +332,10 @@ class Game {
     const hazardPct = Math.min(100, Math.max(0, Math.round(((tempC - 300) / 1100) * 100)));
     this.ui.hazardFill.style.width = `${hazardPct}%`;
 
-    if (tempC >= 1220) {
+    if (this.vehicle.onCrack) {
+      this.ui.hazardBadge.textContent = "CRACK HIT";
+      this.ui.hazardBadge.className = "badge badge-critical";
+    } else if (tempC >= 1220) {
       this.ui.hazardBadge.textContent = "CRITICAL";
       this.ui.hazardBadge.className = "badge badge-critical";
     } else if (tempC >= 1040) {
