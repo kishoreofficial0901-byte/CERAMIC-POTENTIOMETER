@@ -410,8 +410,76 @@ class Game {
       this.kiln.renderSpotlightOverlay(ctx);
     }
 
+    // Crisp on-canvas telemetry HUD rendered above the spotlight mask
+    this._renderCanvasHUD(ctx);
+
     ctx.fillStyle = "rgba(203, 213, 225, 0.55)";
     ctx.font = "12px monospace";
     ctx.fillText(`FPS: ${this.fps}`, this.width - 74, 26);
+  }
+
+  _renderCanvasHUD(ctx) {
+    if (!this.kiln) return;
+
+    // Determine whether the rotating spotlight cone currently illuminates the vehicle
+    let spotStatus = "HIDDEN";
+    if (this.raceTrack) {
+      const ox = this.kiln.cx;
+      const oy = this.kiln.chamberTop - 16;
+      const sweepAngle = Math.PI / 2 + Math.sin(this.kiln.time * 0.65) * 0.62;
+      const halfCone = 0.22;
+      const vp = this.raceTrack.getVehicleWorldPos(this.vehicle);
+      const vAngle = Math.atan2(vp.y - oy, vp.x - ox);
+      if (Math.abs(vAngle - sweepAngle) <= halfCone) {
+        spotStatus = "VEHICLE LIT";
+      }
+    }
+
+    const remaining = Math.max(0, this.raceDuration - this.raceElapsed);
+    const mins = String(Math.floor(remaining / 60)).padStart(2, "0");
+    const secs = (remaining % 60).toFixed(1).padStart(4, "0");
+    const lap = Math.min(3, Math.max(this.motorA.laps, this.motorB.laps) + 1);
+    const pct = Math.round(this.raceProgress * 100);
+    const wiperPct = Math.round(this.balance * 100);
+    const crackText = this.vehicle.onCrack ? "CRACK HIT!" : "SAFE";
+    const crackColor = this.vehicle.onCrack ? "#f87171" : "#4ade80";
+    const spotColor = spotStatus === "VEHICLE LIT" ? "#fde047" : "#94a3b8";
+
+    ctx.save();
+
+    // Compact translucent top-left telemetry strip
+    ctx.fillStyle = "rgba(10, 12, 16, 0.78)";
+    ctx.strokeStyle = "rgba(255, 190, 110, 0.28)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(14, 38, 252, 82, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "11px monospace";
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillText(`V_L: ${this.voltageA.toFixed(1)}V   V_R: ${this.voltageB.toFixed(1)}V   WIPER: ${wiperPct}%`, 24, 56);
+    ctx.fillText(`SPD A:${this.motorA.rpm}  B:${this.motorB.rpm} RPM`, 24, 74);
+    ctx.fillText(`ACC A:${this.motorA.acceleration.toFixed(2)}  B:${this.motorB.acceleration.toFixed(2)}`, 24, 92);
+    ctx.fillStyle = crackColor;
+    ctx.fillText(`CRACK: ${crackText}`, 24, 110);
+
+    // Compact translucent top-right status strip
+    ctx.fillStyle = "rgba(10, 12, 16, 0.78)";
+    ctx.strokeStyle = "rgba(255, 190, 110, 0.28)";
+    ctx.beginPath();
+    ctx.roundRect(this.width - 236, 38, 222, 64, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillText(`TIME LEFT: ${mins}:${secs}`, this.width - 226, 56);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillText(`LAP ${lap}/3  ${pct}%  ${this.totalDistance.toFixed(0)}m`, this.width - 226, 74);
+    ctx.fillStyle = spotColor;
+    ctx.fillText(`SPOTLIGHT: ${spotStatus}`, this.width - 226, 92);
+
+    ctx.restore();
   }
 }
