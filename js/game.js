@@ -28,6 +28,9 @@ class Game {
 
     this.input = new InputHandler(this.canvas);
     this.divider = new VoltageDivider({ supplyVoltage: 24.0, totalResistance: 10.0 });
+    this.motorA = new RacingMotor("Motor A", "#3b82f6", 24.0);
+    this.motorB = new RacingMotor("Motor B", "#22d3ee", 24.0);
+    this.raceTrack = null;
     this.kiln = null;
     this.pot = null;
 
@@ -53,6 +56,7 @@ class Game {
     window.addEventListener("resize", this._onResize);
     this.kiln = new KilnScene(this.width, this.height);
     this.pot = new PotentiometerAssembly(this.width / 2, 316, 108);
+    this.raceTrack = new MotorRaceTrack(this.width, 456);
     this._bindUI();
   }
 
@@ -178,11 +182,18 @@ class Game {
         this.balance = this.pot.update(dt, this.input, this.balance);
       }
 
-      // Advance racing progress based on balanced motor output
-      const throttle = Math.min(1, this.kiln.heat + this.kiln.stokeBoost * 0.5);
-      const efficiency = 1 - Math.abs(this.balance - 0.5) * 0.6;
-      const speed = throttle * efficiency * 0.045;
-      this.raceProgress = (this.raceProgress + speed * dt) % 1;
+      // Compute voltage division and drive both independent racing motors
+      const activeHeat = Math.min(1.15, this.kiln.heat + this.kiln.stokeBoost);
+      const v = this.divider.compute(this.balance, activeHeat);
+      this.voltageA = v.voltageA;
+      this.voltageB = v.voltageB;
+      this.voltageLoss = v.lossVoltage;
+
+      this.motorA.update(dt, v.voltageA);
+      this.motorB.update(dt, v.voltageB);
+
+      // Lead motor drives overall racing progress display
+      this.raceProgress = Math.max(this.motorA.progress, this.motorB.progress);
       this.raceElapsed += dt;
 
       this._updateUI();
@@ -217,11 +228,13 @@ class Game {
     this.voltageB = v.voltageB;
     this.voltageLoss = v.lossVoltage;
 
-    // Twin motor power levels driven by divided voltage
-    this.ui.motorAVal.textContent = `${v.motorAPct}%`;
-    this.ui.motorBVal.textContent = `${v.motorBPct}%`;
-    this.ui.motorAFill.style.width = `${v.motorAPct}%`;
-    this.ui.motorBFill.style.width = `${v.motorBPct}%`;
+    // Twin motor power levels driven by each motor's actual speed response
+    const pA = this.motorA.getPowerPercent();
+    const pB = this.motorB.getPowerPercent();
+    this.ui.motorAVal.textContent = `${pA}% (${this.motorA.rpm})`;
+    this.ui.motorBVal.textContent = `${pB}% (${this.motorB.rpm})`;
+    this.ui.motorAFill.style.width = `${pA}%`;
+    this.ui.motorBFill.style.width = `${pB}%`;
 
     // Voltage distribution across 24.0 V supply
     this.ui.voltAVal.textContent = `${v.voltageA.toFixed(1)}V`;
@@ -272,6 +285,10 @@ class Game {
         voltageB: this.voltageB,
         supplyVoltage: this.supplyVoltage,
       });
+    }
+
+    if (this.raceTrack) {
+      this.raceTrack.render(ctx, this.motorA, this.motorB);
     }
 
     ctx.fillStyle = "rgba(203, 213, 225, 0.55)";
