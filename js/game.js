@@ -61,6 +61,10 @@ class Game {
     this.calCompleted = 0;
     this.calLocked = false;
 
+    // 4-step interactive beginner tutorial
+    this.tutorialStep = 0; // 0: slide, 1: divide, 2: sync, 3: finish lap, 4: done
+    this.tutorialHold = 0;
+
     this.ui = {};
     this._onResize = this.resize.bind(this);
     this._loop = this.loop.bind(this);
@@ -278,6 +282,33 @@ class Game {
         this.calProgress = Math.max(0, this.calProgress - dt * 0.45);
       }
 
+      // Update interactive beginner tutorial progression
+      if (this.tutorialStep === 0) {
+        if (Math.abs(this.balance - 0.5) >= 0.18) {
+          this.tutorialStep = 1;
+        }
+      } else if (this.tutorialStep === 1) {
+        if (Math.abs(this.voltageA - this.voltageB) >= 4.0) {
+          this.tutorialHold += dt;
+          if (this.tutorialHold >= 0.8) {
+            this.tutorialStep = 2;
+            this.tutorialHold = 0;
+          }
+        }
+      } else if (this.tutorialStep === 2) {
+        if (this.syncStatus === "SYNCED") {
+          this.tutorialHold += dt;
+          if (this.tutorialHold >= 1.2) {
+            this.tutorialStep = 3;
+            this.tutorialHold = 0;
+          }
+        }
+      } else if (this.tutorialStep === 3) {
+        if (Math.max(this.motorA.laps, this.motorB.laps) >= 1) {
+          this.tutorialStep = 4;
+        }
+      }
+
       this._updateUI();
     }
   }
@@ -492,6 +523,31 @@ class Game {
     ctx.fillText(`LAP ${lap}/3  ${pct}%  ${this.totalDistance.toFixed(0)}m`, this.width - 226, 74);
     ctx.fillStyle = spotColor;
     ctx.fillText(`SPOTLIGHT: ${spotStatus}`, this.width - 226, 92);
+
+    // Compact bottom-center interactive tutorial prompt
+    const tips = [
+      "STEP 1/4: Drag the potentiometer wiper or press A/D to slide it left or right.",
+      "STEP 2/4: Hold a tilted split (|V_L - V_R| ≥ 4V) to divide voltage between M-A & M-B.",
+      "STEP 3/4: Center the wiper (press C or slide to 50/50) until motors show SYNCED.",
+      "STEP 4/4: Keep motors running to complete 1 full lap (START → CP1 → CP2 → FINISH).",
+      "TUTORIAL COMPLETE! Try ADVANCED mode in the side panel for thermal cracks & spotlight.",
+    ];
+    const tipText = tips[this.tutorialStep] || tips[4];
+    const isDone = this.tutorialStep >= 4;
+
+    ctx.fillStyle = isDone ? "rgba(20, 48, 32, 0.86)" : "rgba(12, 14, 20, 0.82)";
+    ctx.strokeStyle = isDone ? "#4ade80" : "rgba(251, 191, 36, 0.5)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(140, this.height - 46, this.width - 280, 28, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = isDone ? "#86efac" : "#fef08a";
+    ctx.font = "bold 11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(tipText, this.width / 2, this.height - 28);
+    ctx.textAlign = "left";
 
     ctx.restore();
   }
