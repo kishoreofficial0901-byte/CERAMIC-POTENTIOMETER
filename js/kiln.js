@@ -315,6 +315,9 @@ class KilnScene {
       ctx.fill();
     }
 
+    // Rotating spotlight cone that illuminates parts of the kiln chamber
+    this._drawRotatingSpotlight(ctx, glow);
+
     // Vignette & minimal HUD
     this._drawVignette(ctx);
     this._drawHUD(ctx, activeHeat);
@@ -806,6 +809,49 @@ class KilnScene {
     ctx.moveTo(this.chamberRight + 33, ry);
     ctx.lineTo(this.chamberRight + 20, ry - 118);
     ctx.stroke();
+  }
+
+  _drawRotatingSpotlight(ctx, glow) {
+    const ox = this.cx;
+    const oy = this.chamberTop - 16;
+    const sweepAngle = Math.PI / 2 + Math.sin(this.time * 0.65) * 0.62;
+    const halfCone = 0.24;
+    const beamLen = 580;
+
+    // 1. Darken the chamber outside the spotlight cone using an even-odd mask
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 6, 7, 0.42)";
+    ctx.beginPath();
+    ctx.rect(0, 0, this.width, this.height);
+    ctx.moveTo(ox, oy);
+    ctx.arc(ox, oy, beamLen, sweepAngle - halfCone, sweepAngle + halfCone);
+    ctx.closePath();
+    ctx.fill("evenodd");
+
+    // 2. Soft volumetric warm light cone sweeping the chamber
+    const bx = ox + Math.cos(sweepAngle) * beamLen;
+    const by = oy + Math.sin(sweepAngle) * beamLen;
+    const beamGrad = ctx.createLinearGradient(ox, oy, bx, by);
+    beamGrad.addColorStop(0, `rgba(255, 236, 185, ${0.24 + glow * 0.08})`);
+    beamGrad.addColorStop(0.55, `rgba(255, 195, 120, ${0.11 + glow * 0.05})`);
+    beamGrad.addColorStop(1, "rgba(255, 150, 60, 0)");
+
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(ox, oy);
+    ctx.arc(ox, oy, beamLen, sweepAngle - halfCone, sweepAngle + halfCone);
+    ctx.closePath();
+    ctx.fill();
+
+    // Lamp emitter glow at the top arch
+    const lamp = ctx.createRadialGradient(ox, oy, 2, ox, oy, 20);
+    lamp.addColorStop(0, "rgba(255, 250, 225, 0.95)");
+    lamp.addColorStop(1, "rgba(255, 190, 90, 0)");
+    ctx.fillStyle = lamp;
+    ctx.beginPath();
+    ctx.arc(ox, oy, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   _drawVignette(ctx) {
