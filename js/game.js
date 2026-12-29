@@ -27,6 +27,7 @@ class Game {
     this._fpsFrames = 0;
 
     this.input = new InputHandler(this.canvas);
+    this.sound = new SoundEngine();
     this.divider = new VoltageDivider({ supplyVoltage: 24.0, totalResistance: 10.0 });
     this.motorA = new RacingMotor("Motor A", "#3b82f6", 24.0);
     this.motorB = new RacingMotor("Motor B", "#22d3ee", 24.0);
@@ -65,8 +66,11 @@ class Game {
     this.tutorialStep = 0; // 0: slide, 1: divide, 2: sync, 3: finish lap, 4: done
     this.tutorialHold = 0;
 
-    // Level 1 victory state
+    // Level 1 victory / failure state
     this.level1Won = false;
+    this.gameFailed = false;
+    this.failReason = "";
+    this.prevSpotLit = false;
 
     this.ui = {};
     this._onResize = this.resize.bind(this);
@@ -224,12 +228,19 @@ class Game {
 
   update(dt) {
     if (this.kiln) {
+      if (this.input.isMousePressed(0) || this.input.keysPressed.size > 0) {
+        this.sound.unlock();
+      }
+
       if (this.input.isKeyPressed("KeyR")) {
         this.resetRace();
         return;
       }
 
-      if (this.level1Won) {
+      if (this.level1Won || this.gameFailed) {
+        if (this.input.isMousePressed(0)) {
+          this.resetRace();
+        }
         this._updateUI();
         return;
       }
@@ -258,6 +269,7 @@ class Game {
         // Reduce motor efficiency slightly while crossing a dangerous crack
         this.motorA.speed *= Math.max(0.5, 1 - dt * 0.9);
         this.motorB.speed *= Math.max(0.5, 1 - dt * 0.9);
+        this.sound.playCrackHit();
       }
 
       this.vehicle.update(dt, this.motorA, this.motorB);
@@ -324,10 +336,19 @@ class Game {
         }
       }
 
-      // Level 1 victory condition: complete 3 laps with stable twin-motor control before time runs out
+      // Level 1 victory / failure conditions
       const lapsDone = Math.max(this.motorA.laps, this.motorB.laps);
       if (lapsDone >= 3 && this.raceElapsed < this.raceDuration && this.syncScore >= 0.65) {
         this.level1Won = true;
+        this.sound.playVictory();
+      } else if (this.raceElapsed >= this.raceDuration) {
+        this.gameFailed = true;
+        this.failReason = "RACE TIMER EXPIRED";
+        this.sound.playFailure();
+      } else if (this.vehicle.stability <= 0.11 && this.vehicle.onCrack) {
+        this.gameFailed = true;
+        this.failReason = "VEHICLE STABILITY LOST";
+        this.sound.playFailure();
       }
 
       this._updateUI();
@@ -336,6 +357,8 @@ class Game {
 
   resetRace() {
     this.level1Won = false;
+    this.gameFailed = false;
+    this.failReason = "";
     this.raceElapsed = 0;
     this.raceProgress = 0;
     this.totalDistance = 0;
@@ -346,6 +369,7 @@ class Game {
     this.motorB.laps = 0;
     this.motorB.checkpoints = [false, false];
     this.vehicle.progress = 0;
+    this.vehicle.stability = 1.0;
     this.vehicle.onCrack = false;
     this.balance = 0.5;
     if (this.pot) this.pot.targetBalance = 0.5;
@@ -618,7 +642,36 @@ class Game {
 
       ctx.fillStyle = "#94a3b8";
       ctx.font = "12px system-ui, sans-serif";
-      ctx.fillText("Press R to race again, or switch to ADVANCED mode.", this.width / 2, this.height / 2 + 56);
+      ctx.fillText("Press R or Click to restart, or switch to ADVANCED mode.", this.width / 2, this.height / 2 + 56);
+      ctx.textAlign = "left";
+    } else if (this.gameFailed) {
+      ctx.fillStyle = "rgba(12, 6, 6, 0.84)";
+      ctx.fillRect(0, 0, this.width, this.height);
+
+      ctx.fillStyle = "rgba(42, 16, 16, 0.96)";
+      ctx.strokeStyle = "#f87171";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(this.width / 2 - 210, this.height / 2 - 82, 420, 164, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#f87171";
+      ctx.font = "bold 24px system-ui, sans-serif";
+      ctx.fillText("RACE FAILED", this.width / 2, this.height / 2 - 38);
+
+      ctx.fillStyle = "#fde68a";
+      ctx.font = "13px monospace";
+      ctx.fillText(this.failReason, this.width / 2, this.height / 2 - 4);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "12px monospace";
+      ctx.fillText(`DIST: ${this.totalDistance.toFixed(1)}m  |  SYNC: ${Math.round(this.syncScore * 100)}%`, this.width / 2, this.height / 2 + 22);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "12px system-ui, sans-serif";
+      ctx.fillText("Press R or Click to restart immediately.", this.width / 2, this.height / 2 + 54);
       ctx.textAlign = "left";
     }
 
