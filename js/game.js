@@ -40,6 +40,8 @@ class Game {
     this.voltageA = 9.4;
     this.voltageB = 9.4;
     this.voltageLoss = 5.2;
+    this.syncScore = 1.0;   // 0..1 (1 = perfectly synchronized)
+    this.syncStatus = "SYNCED";
     this.raceProgress = 0; // 0..1
     this.raceElapsed = 0;
 
@@ -76,6 +78,9 @@ class Game {
       motorAFill: $("motor-a-fill"),
       motorBVal: $("motor-b-val"),
       motorBFill: $("motor-b-fill"),
+      syncBadge: $("sync-badge"),
+      syncVal: $("sync-val"),
+      syncFill: $("sync-fill"),
       voltSegA: $("volt-seg-a"),
       voltSegB: $("volt-seg-b"),
       voltSegLoss: $("volt-seg-loss"),
@@ -192,6 +197,19 @@ class Game {
       this.motorA.update(dt, v.voltageA);
       this.motorB.update(dt, v.voltageB);
 
+      // Synchronization logic: balance voltage/speed between both motors
+      const speedDiff = Math.abs(this.motorA.speed - this.motorB.speed);
+      const targetSync = Math.max(0, Math.min(1, 1 - speedDiff * 1.8));
+      this.syncScore += (targetSync - this.syncScore) * Math.min(1, dt * 6);
+
+      if (this.syncScore >= 0.82) {
+        this.syncStatus = "SYNCED";
+      } else if (this.syncScore >= 0.52) {
+        this.syncStatus = "DRIFTING";
+      } else {
+        this.syncStatus = "DESYNC";
+      }
+
       // Lead motor drives overall racing progress display
       this.raceProgress = Math.max(this.motorA.progress, this.motorB.progress);
       this.raceElapsed += dt;
@@ -235,6 +253,20 @@ class Game {
     this.ui.motorBVal.textContent = `${pB}% (${this.motorB.rpm})`;
     this.ui.motorAFill.style.width = `${pA}%`;
     this.ui.motorBFill.style.width = `${pB}%`;
+
+    // Motor synchronization readout
+    const syncPct = Math.round(this.syncScore * 100);
+    if (this.ui.syncVal) this.ui.syncVal.textContent = `${syncPct}%`;
+    if (this.ui.syncFill) this.ui.syncFill.style.width = `${syncPct}%`;
+    if (this.ui.syncBadge) {
+      this.ui.syncBadge.textContent = this.syncStatus;
+      this.ui.syncBadge.className =
+        this.syncStatus === "SYNCED"
+          ? "badge badge-normal"
+          : this.syncStatus === "DRIFTING"
+            ? "badge badge-caution"
+            : "badge badge-critical";
+    }
 
     // Voltage distribution across 24.0 V supply
     this.ui.voltAVal.textContent = `${v.voltageA.toFixed(1)}V`;
