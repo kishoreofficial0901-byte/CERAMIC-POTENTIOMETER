@@ -29,6 +29,7 @@ class KilnScene {
     this.backBricks = this._generateBackBricks();
     this.archBricks = this._generateArchBricks();
     this.floorBricks = this._generateFloorBricks();
+    this.floorCracks = this._generateFloorCracks();
 
     // Embers & heat wisps
     this.embers = [];
@@ -71,6 +72,34 @@ class KilnScene {
     return bricks;
   }
 
+  _generateFloorCracks() {
+    const cracks = [];
+    const seeds = [
+      { x: this.chamberLeft + 46, y: this.floorY + 2, dir: 1, len: 135, seed: 11 },
+      { x: this.chamberLeft + 150, y: this.floorY + 4, dir: 0.4, len: 92, seed: 23 },
+      { x: this.cx - 58, y: this.floorY + 1, dir: -0.35, len: 110, seed: 37 },
+      { x: this.cx + 42, y: this.floorY + 3, dir: 0.45, len: 118, seed: 41 },
+      { x: this.chamberRight - 140, y: this.floorY + 4, dir: -0.5, len: 96, seed: 53 },
+      { x: this.chamberRight - 44, y: this.floorY + 2, dir: -1, len: 140, seed: 67 },
+    ];
+
+    for (const s of seeds) {
+      const pts = [{ x: s.x, y: s.y }];
+      let px = s.x;
+      let py = s.y;
+      const steps = 6;
+      for (let i = 1; i <= steps; i++) {
+        const jx = (this._rand(s.seed + i * 7) - 0.5) * 18 + s.dir * (s.len / steps);
+        const jy = 5 + this._rand(s.seed + i * 13) * 8;
+        px = Math.max(this.chamberLeft - 10, Math.min(this.chamberRight + 10, px + jx));
+        py = Math.min(this.floorY + 52, py + jy);
+        pts.push({ x: px, y: py });
+      }
+      cracks.push({ pts, phase: s.seed * 0.3 });
+    }
+    return cracks;
+  }
+
   _generateArchBricks() {
     const bricks = [];
     const rx = (this.chamberRight - this.chamberLeft) / 2 + 18;
@@ -109,6 +138,34 @@ class KilnScene {
       }
     }
     return bricks;
+  }
+
+  _generateFloorCracks() {
+    const cracks = [];
+    const seeds = [
+      { x: this.chamberLeft + 46, y: this.floorY + 2, dir: 1, len: 135, seed: 11 },
+      { x: this.chamberLeft + 150, y: this.floorY + 4, dir: 0.4, len: 92, seed: 23 },
+      { x: this.cx - 58, y: this.floorY + 1, dir: -0.35, len: 110, seed: 37 },
+      { x: this.cx + 42, y: this.floorY + 3, dir: 0.45, len: 118, seed: 41 },
+      { x: this.chamberRight - 140, y: this.floorY + 4, dir: -0.5, len: 96, seed: 53 },
+      { x: this.chamberRight - 44, y: this.floorY + 2, dir: -1, len: 140, seed: 67 },
+    ];
+
+    for (const s of seeds) {
+      const pts = [{ x: s.x, y: s.y }];
+      let px = s.x;
+      let py = s.y;
+      const steps = 6;
+      for (let i = 1; i <= steps; i++) {
+        const jx = (this._rand(s.seed + i * 7) - 0.5) * 18 + s.dir * (s.len / steps);
+        const jy = 5 + this._rand(s.seed + i * 13) * 8;
+        px = Math.max(this.chamberLeft - 10, Math.min(this.chamberRight + 10, px + jx));
+        py = Math.min(this.floorY + 52, py + jy);
+        pts.push({ x: px, y: py });
+      }
+      cracks.push({ pts, phase: s.seed * 0.3 });
+    }
+    return cracks;
   }
 
   _spawnEmber(randomY = false) {
@@ -607,6 +664,44 @@ class KilnScene {
     // Floor edge highlight line
     ctx.fillStyle = `rgba(255, 145, 52, ${0.22 * glow})`;
     ctx.fillRect(this.chamberLeft - 12, this.floorY, this.chamberRight - this.chamberLeft + 24, 3);
+
+    // Glowing thermal crack lines indicating dangerous heated surfaces
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (const crack of this.floorCracks) {
+      const pulse = 0.78 + Math.sin(this.time * 4.2 + crack.phase) * 0.22;
+      const intensity = Math.min(1.2, glow * pulse);
+
+      const trace = () => {
+        ctx.beginPath();
+        crack.pts.forEach((pt, idx) => {
+          if (idx === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
+      };
+
+      // Outer molten glow halo
+      ctx.strokeStyle = `rgba(255, 92, 20, ${0.38 * intensity})`;
+      ctx.lineWidth = 7;
+      trace();
+      ctx.stroke();
+
+      // Core glowing orange-red crack
+      ctx.strokeStyle = `rgba(255, 155, 38, ${0.85 * intensity})`;
+      ctx.lineWidth = 2.6;
+      trace();
+      ctx.stroke();
+
+      // White-hot inner fissure at elevated temperatures
+      if (glow > 0.62) {
+        ctx.strokeStyle = `rgba(255, 245, 195, ${Math.min(1, (glow - 0.55) * 1.4) * pulse})`;
+        ctx.lineWidth = 1.1;
+        trace();
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   _drawPyrometer(ctx, activeHeat) {
