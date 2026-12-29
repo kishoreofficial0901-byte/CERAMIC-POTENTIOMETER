@@ -27,29 +27,19 @@ class Game {
     this._fpsFrames = 0;
 
     this.input = new InputHandler(this.canvas);
-    this.state = null;
+    this.kiln = null;
 
     this._onResize = this.resize.bind(this);
     this._loop = this.loop.bind(this);
   }
 
   /**
-   * Initialize canvas dimensions and default game state.
+   * Initialize canvas dimensions and the pottery kiln chamber scene.
    */
   init() {
     this.resize();
     window.addEventListener("resize", this._onResize);
-
-    // Sample state so you can immediately verify rendering and input
-    this.state = {
-      player: {
-        x: this.width / 2,
-        y: this.height / 2,
-        radius: 18,
-        speed: 280,
-      },
-      clicks: 0,
-    };
+    this.kiln = new KilnScene(this.width, this.height);
   }
 
   /**
@@ -131,26 +121,8 @@ class Game {
    * @param {number} dt
    */
   update(dt) {
-    const p = this.state.player;
-    let dx = 0;
-    let dy = 0;
-
-    if (this.input.isKeyDown("ArrowLeft") || this.input.isKeyDown("KeyA")) dx -= 1;
-    if (this.input.isKeyDown("ArrowRight") || this.input.isKeyDown("KeyD")) dx += 1;
-    if (this.input.isKeyDown("ArrowUp") || this.input.isKeyDown("KeyW")) dy -= 1;
-    if (this.input.isKeyDown("ArrowDown") || this.input.isKeyDown("KeyS")) dy += 1;
-
-    if (dx !== 0 && dy !== 0) {
-      const inv = 1 / Math.SQRT2;
-      dx *= inv;
-      dy *= inv;
-    }
-
-    p.x = Math.max(p.radius, Math.min(this.width - p.radius, p.x + dx * p.speed * dt));
-    p.y = Math.max(p.radius, Math.min(this.height - p.radius, p.y + dy * p.speed * dt));
-
-    if (this.input.isMousePressed(0)) {
-      this.state.clicks += 1;
+    if (this.kiln) {
+      this.kiln.update(dt, this.input);
     }
   }
 
@@ -159,56 +131,12 @@ class Game {
    * @param {CanvasRenderingContext2D} ctx
    */
   render(ctx) {
-    // Clear background
-    ctx.fillStyle = "#181c24";
-    ctx.fillRect(0, 0, this.width, this.height);
-
-    // Subtle reference grid
-    ctx.strokeStyle = "#232836";
-    ctx.lineWidth = 1;
-    const gridSize = 40;
-    ctx.beginPath();
-    for (let x = gridSize; x < this.width; x += gridSize) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, this.height);
-    }
-    for (let y = gridSize; y < this.height; y += gridSize) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(this.width, y);
-    }
-    ctx.stroke();
-
-    // Draw player marker
-    const p = this.state.player;
-    ctx.fillStyle = "#4f8cff";
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#b8d0ff";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Draw mouse indicator
-    if (this.input.mouse.inside) {
-      const { x, y } = this.input.mouse;
-      ctx.strokeStyle = this.input.isMouseDown(0) ? "#ff6b6b" : "#6ee7b7";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(x, y, 8, 0, Math.PI * 2);
-      ctx.stroke();
+    if (this.kiln) {
+      this.kiln.render(ctx, this.input);
     }
 
-    // Minimal debug HUD
-    ctx.fillStyle = "#cbd5e1";
-    ctx.font = "13px monospace";
-    const activeKeys = Array.from(this.input.keysDown).join(", ") || "none";
-    const mx = Math.round(this.input.mouse.x);
-    const my = Math.round(this.input.mouse.y);
-
-    ctx.fillText(`Canvas: ${this.width}x${this.height} (DPR ${this.dpr})  FPS: ${this.fps}`, 14, 24);
-    ctx.fillText(`Mouse: (${mx}, ${my})  Clicks: ${this.state.clicks}`, 14, 44);
-    ctx.fillText(`Keys: ${activeKeys}`, 14, 64);
-    ctx.fillStyle = "#64748b";
-    ctx.fillText("Move: WASD / Arrow Keys  |  Click on canvas to test mouse", 14, this.height - 16);
+    ctx.fillStyle = "rgba(203, 213, 225, 0.55)";
+    ctx.font = "12px monospace";
+    ctx.fillText(`FPS: ${this.fps}`, this.width - 74, 26);
   }
 }
