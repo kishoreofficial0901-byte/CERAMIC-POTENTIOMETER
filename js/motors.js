@@ -61,6 +61,52 @@ class RacingMotor {
 }
 
 /**
+ * Differential-drive racing vehicle powered by the twin motors.
+ * Power sum drives acceleration/speed; power difference drives turning/drift
+ * and impacts racing stability.
+ */
+class TwinMotorVehicle {
+  constructor() {
+    this.progress = 0;      // 0..1 along the track
+    this.lateral = 0;       // -1 (top/left edge) .. +1 (bottom/right edge)
+    this.heading = 0;       // Visual tilt angle in radians
+    this.speed = 0;
+    this.stability = 1.0;   // 0..1
+    this.wobbleTime = 0;
+  }
+
+  /**
+   * @param {number} dt
+   * @param {RacingMotor} motorA Left motor
+   * @param {RacingMotor} motorB Right motor
+   */
+  update(dt, motorA, motorB) {
+    this.wobbleTime += dt;
+
+    const avgPower = (motorA.speed + motorB.speed) * 0.5;
+    const diff = motorA.speed - motorB.speed; // + => turns down/right, - => turns up/left
+
+    // Stability decreases when motors are imbalanced
+    const targetStability = Math.max(0.15, Math.min(1, 1 - Math.abs(diff) * 1.6));
+    this.stability += (targetStability - this.stability) * Math.min(1, dt * 6);
+
+    // Turning / lateral drift driven by motor differential
+    const targetLateral = Math.max(-0.85, Math.min(0.85, diff * 1.45));
+    this.lateral += (targetLateral - this.lateral) * Math.min(1, dt * 4.5);
+
+    // Visual chassis tilt + minor wobble when unstable
+    const wobble = (1 - this.stability) * Math.sin(this.wobbleTime * 18) * 0.12;
+    const targetHeading = diff * 0.42 + wobble;
+    this.heading += (targetHeading - this.heading) * Math.min(1, dt * 8);
+
+    // Acceleration & effective forward speed (penalized slightly by poor stability)
+    const stabilityFactor = 0.65 + this.stability * 0.35;
+    this.speed = avgPower * stabilityFactor;
+    this.progress = (this.progress + this.speed * 0.2 * dt) % 1;
+  }
+}
+
+/**
  * Single-screen 2D racing track inside the lower pottery kiln chamber,
  * featuring a START position, parallel racing route, CP1/CP2 checkpoints,
  * and a checkered FINISH line.
@@ -82,8 +128,9 @@ class MotorRaceTrack {
    * @param {CanvasRenderingContext2D} ctx
    * @param {RacingMotor} motorA
    * @param {RacingMotor} motorB
+   * @param {TwinMotorVehicle} [vehicle]
    */
-  render(ctx, motorA, motorB) {
+  render(ctx, motorA, motorB, vehicle) {
     ctx.save();
 
     // 1. Track bed plate inside the kiln hearth
@@ -147,6 +194,50 @@ class MotorRaceTrack {
     // 5. Draw both motor lanes & moving pods
     this._drawLane(ctx, motorA, this.y + 6, "A");
     this._drawLane(ctx, motorB, this.y + 6 + this.laneGap, "B");
+
+    // 6. Draw central twin-motor racing vehicle responding to differential power
+    if (vehicle) {
+      this._drawVehicle(ctx, vehicle);
+    }
+
+    ctx.restore();
+  }
+
+  _drawVehicle(ctx, vehicle) {
+    const vx = this.x + 16 + vehicle.progress * (this.w - 32);
+    const vy = this.y + this.trackH / 2 + vehicle.lateral * 14;
+
+    ctx.save();
+    ctx.translate(vx, vy);
+    ctx.rotate(vehicle.heading);
+
+    // Heat / thrust glow behind vehicle
+    const glow = ctx.createRadialGradient(-14, 0, 1, -14, 0, 14);
+    glow.addColorStop(0, `rgba(251, 191, 36, ${0.75 * Math.min(1, vehicle.speed)})`);
+    glow.addColorStop(1, "rgba(251, 146, 60, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(-14, 0, 14, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Ceramic-clad twin-motor chassis
+    ctx.fillStyle = vehicle.stability < 0.55 ? "#f97316" : "#f8fafc";
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(13, 0);
+    ctx.lineTo(-10, -8);
+    ctx.lineTo(-7, 0);
+    ctx.lineTo(-10, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Cockpit visor
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.arc(1, 0, 3, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.restore();
   }

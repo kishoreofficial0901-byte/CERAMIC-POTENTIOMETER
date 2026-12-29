@@ -30,6 +30,7 @@ class Game {
     this.divider = new VoltageDivider({ supplyVoltage: 24.0, totalResistance: 10.0 });
     this.motorA = new RacingMotor("Motor A", "#3b82f6", 24.0);
     this.motorB = new RacingMotor("Motor B", "#22d3ee", 24.0);
+    this.vehicle = new TwinMotorVehicle();
     this.raceTrack = null;
     this.kiln = null;
     this.pot = null;
@@ -196,6 +197,7 @@ class Game {
 
       this.motorA.update(dt, v.voltageA);
       this.motorB.update(dt, v.voltageB);
+      this.vehicle.update(dt, this.motorA, this.motorB);
 
       // Synchronization logic: balance voltage/speed between both motors
       const speedDiff = Math.abs(this.motorA.speed - this.motorB.speed);
@@ -320,7 +322,7 @@ class Game {
     }
 
     if (this.raceTrack) {
-      this.raceTrack.render(ctx, this.motorA, this.motorB);
+      this.raceTrack.render(ctx, this.motorA, this.motorB, this.vehicle);
     }
 
     ctx.fillStyle = "rgba(203, 213, 225, 0.55)";
