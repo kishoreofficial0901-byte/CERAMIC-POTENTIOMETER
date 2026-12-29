@@ -3,12 +3,111 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HTML5 Canvas Game</title>
+  <title>Ceramic Potentiometer — Kiln Control</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div id="game-container">
-    <canvas id="game-canvas"></canvas>
+  <div id="app">
+    <div id="game-container">
+      <canvas id="game-canvas"></canvas>
+    </div>
+
+    <aside id="control-panel" aria-label="Kiln Control & Telemetry Interface">
+      <!-- Header + Thermal Hazard Status -->
+      <div class="panel-section hazard-section">
+        <div class="section-header">
+          <span class="section-title">THERMAL HAZARD</span>
+          <span id="hazard-badge" class="badge badge-normal">NORMAL</span>
+        </div>
+        <div class="hazard-meter">
+          <div id="hazard-fill" class="meter-fill hazard-fill"></div>
+        </div>
+        <div class="metric-row">
+          <span>Chamber Temp</span>
+          <span id="temp-readout" class="mono">1075°C</span>
+        </div>
+      </div>
+
+      <!-- Potentiometer Controls -->
+      <div class="panel-section">
+        <div class="section-header">
+          <span class="section-title">POTENTIOMETER</span>
+          <span id="pot-resistance" class="mono accent">7.8 kΩ</span>
+        </div>
+
+        <label class="control-label" for="pot-throttle">
+          <span>Master Throttle</span>
+          <span id="pot-throttle-val" class="mono">78%</span>
+        </label>
+        <input id="pot-throttle" type="range" min="18" max="100" value="78" step="1">
+
+        <label class="control-label" for="pot-balance">
+          <span>Motor Balance (L / R)</span>
+          <span id="pot-balance-val" class="mono">50 / 50</span>
+        </label>
+        <input id="pot-balance" type="range" min="0" max="100" value="50" step="1">
+
+        <button id="stoke-btn" type="button" class="action-btn">STOKE FLAMES (Space)</button>
+      </div>
+
+      <!-- Twin Motor Power Levels -->
+      <div class="panel-section">
+        <div class="section-header">
+          <span class="section-title">TWIN MOTOR POWER</span>
+        </div>
+        <div class="motor-row">
+          <div class="metric-row">
+            <span>Motor A (Left)</span>
+            <span id="motor-a-val" class="mono">78%</span>
+          </div>
+          <div class="meter-track">
+            <div id="motor-a-fill" class="meter-fill motor-fill"></div>
+          </div>
+        </div>
+        <div class="motor-row">
+          <div class="metric-row">
+            <span>Motor B (Right)</span>
+            <span id="motor-b-val" class="mono">78%</span>
+          </div>
+          <div class="meter-track">
+            <div id="motor-b-fill" class="meter-fill motor-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Voltage Distribution -->
+      <div class="panel-section">
+        <div class="section-header">
+          <span class="section-title">VOLTAGE DISTRIBUTION</span>
+          <span class="mono muted">24.0 V</span>
+        </div>
+        <div class="voltage-bar" role="img" aria-label="Voltage split between Motor A, Motor B, and loss">
+          <div id="volt-seg-a" class="volt-seg volt-a"></div>
+          <div id="volt-seg-b" class="volt-seg volt-b"></div>
+          <div id="volt-seg-loss" class="volt-seg volt-loss"></div>
+        </div>
+        <div class="legend-grid mono">
+          <span class="dot dot-a">A: <strong id="volt-a-val">9.4V</strong></span>
+          <span class="dot dot-b">B: <strong id="volt-b-val">9.4V</strong></span>
+          <span class="dot dot-loss">Drop: <strong id="volt-loss-val">5.2V</strong></span>
+        </div>
+      </div>
+
+      <!-- Racing Progress -->
+      <div class="panel-section">
+        <div class="section-header">
+          <span class="section-title">RACING PROGRESS</span>
+          <span id="race-stage" class="mono accent">STAGE 1/3</span>
+        </div>
+        <div class="meter-track">
+          <div id="race-fill" class="meter-fill race-fill"></div>
+        </div>
+        <div class="metric-row mono">
+          <span id="race-pct">0%</span>
+          <span id="race-time">00:00.0</span>
+        </div>
+      </div>
+    </aside>
   </div>
 
   <script src="js/input.js"></script>
