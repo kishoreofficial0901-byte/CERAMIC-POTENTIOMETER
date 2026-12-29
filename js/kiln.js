@@ -315,12 +315,8 @@ class KilnScene {
       ctx.fill();
     }
 
-    // Rotating spotlight cone that illuminates parts of the kiln chamber
-    this._drawRotatingSpotlight(ctx, glow);
-
-    // Vignette & minimal HUD
+    // Vignette & minimal HUD (spotlight mask is now applied on top of track/vehicle in Game.render)
     this._drawVignette(ctx);
-    this._drawHUD(ctx, activeHeat);
   }
 
   _traceChamberPath(ctx) {
@@ -811,16 +807,29 @@ class KilnScene {
     ctx.stroke();
   }
 
+  /**
+   * Public rotating spotlight overlay that restricts visibility strictly
+   * to the illuminated sweeping cone across the chamber, track, and vehicle.
+   */
+  renderSpotlightOverlay(ctx) {
+    const activeHeat = Math.min(1.15, this.heat + this.stokeBoost);
+    const flicker = Math.sin(this.time * 13.7) * 0.03;
+    const glow = Math.max(0.1, Math.min(1.25, activeHeat + flicker));
+
+    this._drawRotatingSpotlight(ctx, glow);
+    this._drawHUD(ctx, activeHeat);
+  }
+
   _drawRotatingSpotlight(ctx, glow) {
     const ox = this.cx;
     const oy = this.chamberTop - 16;
     const sweepAngle = Math.PI / 2 + Math.sin(this.time * 0.65) * 0.62;
-    const halfCone = 0.24;
+    const halfCone = 0.22;
     const beamLen = 580;
 
-    // 1. Darken the chamber outside the spotlight cone using an even-odd mask
+    // 1. Strongly restrict visibility outside the spotlight cone
     ctx.save();
-    ctx.fillStyle = "rgba(8, 6, 7, 0.42)";
+    ctx.fillStyle = "rgba(6, 4, 5, 0.86)";
     ctx.beginPath();
     ctx.rect(0, 0, this.width, this.height);
     ctx.moveTo(ox, oy);

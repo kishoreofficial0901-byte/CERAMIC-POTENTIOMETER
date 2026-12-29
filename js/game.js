@@ -405,6 +405,11 @@ class Game {
       this.raceTrack.render(ctx, this.motorA, this.motorB, this.vehicle);
     }
 
+    // Apply spotlight visibility mask OVER the kiln, potentiometer, track, and vehicle
+    if (this.kiln) {
+      this.kiln.renderSpotlightOverlay(ctx);
+    }
+
     ctx.fillStyle = "rgba(203, 213, 225, 0.55)";
     ctx.font = "12px monospace";
     ctx.fillText(`FPS: ${this.fps}`, this.width - 74, 26);
