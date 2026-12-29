@@ -115,7 +115,20 @@ class Game {
       calTarget: $("cal-target"),
       calPct: $("cal-pct"),
       calFill: $("cal-fill"),
+      modeBtn: $("mode-btn"),
     };
+
+    if (this.ui.modeBtn) {
+      this.ui.modeBtn.addEventListener("click", () => {
+        if (!this.kiln) return;
+        this.kiln.beginnerMode = !this.kiln.beginnerMode;
+        const isBeg = this.kiln.beginnerMode;
+        this.ui.modeBtn.textContent = isBeg ? "BEGINNER" : "ADVANCED";
+        this.ui.modeBtn.className = isBeg ? "badge badge-normal" : "badge badge-caution";
+        // Reset crack hit state immediately when switching to beginner mode
+        if (isBeg && this.vehicle) this.vehicle.onCrack = false;
+      });
+    }
 
     if (this.ui.potThrottle) {
       this.ui.potThrottle.addEventListener("input", (e) => {

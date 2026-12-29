@@ -13,9 +13,10 @@ class KilnScene {
     this.height = height;
 
     this.time = 0;
-    this.heat = 0.78; // 0.15 (warm) -> 1.0 (white-hot peak firing)
-    this.targetHeat = 0.78;
+    this.heat = 0.72; // 0.15 (warm) -> 1.0 (white-hot peak firing)
+    this.targetHeat = 0.72;
     this.stokeBoost = 0;
+    this.beginnerMode = true;
 
     // Chamber geometry
     this.cx = width / 2;
@@ -202,6 +203,7 @@ class KilnScene {
    * @param {number} [radius=16]
    */
   isPointNearCrack(x, y, radius = 16) {
+    if (this.beginnerMode) return false;
     const r2 = radius * radius;
     for (const crack of this.floorCracks) {
       for (let i = 0; i < crack.pts.length - 1; i++) {
@@ -693,7 +695,8 @@ class KilnScene {
     ctx.fillStyle = `rgba(255, 145, 52, ${0.22 * glow})`;
     ctx.fillRect(this.chamberLeft - 12, this.floorY, this.chamberRight - this.chamberLeft + 24, 3);
 
-    // Glowing thermal crack lines indicating dangerous heated surfaces
+    // Glowing thermal crack lines indicating dangerous heated surfaces (disabled in beginner mode)
+    if (this.beginnerMode) return;
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -827,9 +830,9 @@ class KilnScene {
     const halfCone = 0.22;
     const beamLen = 580;
 
-    // 1. Strongly restrict visibility outside the spotlight cone
+    // 1. Darken outside the spotlight cone (gentle in beginner mode)
     ctx.save();
-    ctx.fillStyle = "rgba(6, 4, 5, 0.86)";
+    ctx.fillStyle = this.beginnerMode ? "rgba(8, 6, 7, 0.25)" : "rgba(6, 4, 5, 0.86)";
     ctx.beginPath();
     ctx.rect(0, 0, this.width, this.height);
     ctx.moveTo(ox, oy);
