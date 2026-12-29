@@ -20,6 +20,9 @@ class PotentiometerAssembly {
     this.endAngle = Math.PI * 2.1;
 
     this.dragging = false;
+    this.hovering = false;
+    this.velocity = 0;
+    this.targetBalance = 0.5;
     this.time = 0;
   }
 
@@ -44,7 +47,15 @@ class PotentiometerAssembly {
   }
 
   /**
-   * Handle direct pointer dragging of the wiper contact on the canvas.
+   * Returns true if the given canvas coordinates lie near the resistive track.
+   */
+  isPointOnTrack(x, y) {
+    const dist = Math.hypot(x - this.cx, y - this.cy);
+    return dist >= this.radius - 36 && dist <= this.radius + 32;
+  }
+
+  /**
+   * Handle smooth keyboard and mouse controls for sliding the wiper contact.
    * @param {number} dt
    * @param {InputHandler} input
    * @param {number} balance Current balance (0..1)
@@ -53,9 +64,9 @@ class PotentiometerAssembly {
   update(dt, input, balance) {
     this.time += dt;
     const { x, y } = input.mouse;
-    const dist = Math.hypot(x - this.cx, y - this.cy);
+    this.hovering = input.mouse.inside && this.isPointOnTrack(x, y);
 
-    if (input.isMousePressed(0) && dist >= this.radius - 36 && dist <= this.radius + 32) {
+    if (input.isMousePressed(0) && this.hovering) {
       this.dragging = true;
     }
     if (!input.isMouseDown(0)) {
@@ -63,9 +74,52 @@ class PotentiometerAssembly {
     }
 
     if (this.dragging) {
-      return this._pointToBalance(x, y);
+      // Smoothly glide toward the dragged pointer position
+      this.targetBalance = this._pointToBalance(x, y);
+      const next = balance + (this.targetBalance - balance) * Math.min(1, dt * 18);
+      this.velocity = 0;
+      return Math.max(0, Math.min(1, next));
     }
-    return balance;
+
+    // Keyboard directional input with smooth acceleration & damping
+    const left = input.isKeyDown("ArrowLeft") || input.isKeyDown("KeyA");
+    const right = input.isKeyDown("ArrowRight") || input.isKeyDown("KeyD");
+    const fine = input.isKeyDown("ShiftLeft") || input.isKeyDown("ShiftRight");
+    const dir = (right ? 1 : 0) - (left ? 1 : 0);
+
+    if (input.isKeyPressed("KeyC")) {
+      this.targetBalance = 0.5;
+      this.velocity = 0;
+    }
+
+    if (dir !== 0) {
+      const accel = fine ? 1.4 : 3.2;
+      const maxSpeed = fine ? 0.25 : 0.72;
+      this.velocity += dir * accel * dt;
+      this.velocity = Math.max(-maxSpeed, Math.min(maxSpeed, this.velocity));
+      this.targetBalance = Math.max(0, Math.min(1, balance + this.velocity * dt));
+      return this.targetBalance;
+    }
+
+    // Apply gentle damping when keys are released
+    this.velocity *= Math.max(0, 1 - dt * 12);
+    if (Math.abs(this.velocity) > 0.002) {
+      this.targetBalance = Math.max(0, Math.min(1, balance + this.velocity * dt));
+      return this.targetBalance;
+    }
+
+    // Mouse wheel while hovering over the track nudges the wiper
+    if (this.hovering && input.mouse.wheelDelta !== 0) {
+      const step = fine ? 0.015 : 0.04;
+      this.targetBalance = Math.max(
+        0,
+        Math.min(1, balance + Math.sign(input.mouse.wheelDelta) * step)
+      );
+    }
+
+    // Smoothly settle toward targetBalance
+    const settled = balance + (this.targetBalance - balance) * Math.min(1, dt * 14);
+    return Math.max(0, Math.min(1, settled));
   }
 
   /**
@@ -164,8 +218,15 @@ class PotentiometerAssembly {
     ctx.stroke();
 
     // Glowing contact shoe
+    if (this.hovering || this.dragging) {
+      ctx.fillStyle = "rgba(251, 191, 36, 0.22)";
+      ctx.beginPath();
+      ctx.arc(wx, wy, 17, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     ctx.fillStyle = "#fff7ed";
-    ctx.strokeStyle = "#f59e0b";
+    ctx.strokeStyle = this.dragging ? "#fde047" : "#f59e0b";
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.arc(wx, wy, this.dragging ? 11 : 9, 0, Math.PI * 2);

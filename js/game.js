@@ -94,6 +94,7 @@ class Game {
     if (this.ui.potBalance) {
       this.ui.potBalance.addEventListener("input", (e) => {
         this.balance = Number(e.target.value) / 100;
+        if (this.pot) this.pot.targetBalance = this.balance;
       });
     }
 
@@ -171,15 +172,7 @@ class Game {
     if (this.kiln) {
       this.kiln.update(dt, this.input);
 
-      // Left / Right keys nudge motor balance
-      if (this.input.isKeyDown("ArrowLeft") || this.input.isKeyDown("KeyA")) {
-        this.balance = Math.max(0, this.balance - 0.55 * dt);
-      }
-      if (this.input.isKeyDown("ArrowRight") || this.input.isKeyDown("KeyD")) {
-        this.balance = Math.min(1, this.balance + 0.55 * dt);
-      }
-
-      // Direct drag on the central glaze potentiometer wiper
+      // Smooth keyboard & mouse sliding on the central glaze potentiometer wiper
       if (this.pot) {
         this.balance = this.pot.update(dt, this.input, this.balance);
       }
