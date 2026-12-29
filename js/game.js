@@ -45,6 +45,8 @@ class Game {
     this.syncStatus = "SYNCED";
     this.raceProgress = 0; // 0..1
     this.raceElapsed = 0;
+    this.raceDuration = 120.0; // 2:00 countdown
+    this.totalDistance = 0;    // meters travelled
 
     // Calibration challenges (target balance 0..1 = left/right voltage split)
     this.challenges = [
@@ -104,6 +106,8 @@ class Game {
       raceStage: $("race-stage"),
       raceFill: $("race-fill"),
       racePct: $("race-pct"),
+      raceDistance: $("race-distance"),
+      raceCheckpoints: $("race-checkpoints"),
       raceTime: $("race-time"),
       calBadge: $("cal-badge"),
       calName: $("cal-name"),
@@ -231,9 +235,10 @@ class Game {
         this.syncStatus = "DESYNC";
       }
 
-      // Lead motor drives overall racing progress display
+      // Lead motor drives overall racing progress & distance travelled
       this.raceProgress = Math.max(this.motorA.progress, this.motorB.progress);
-      this.raceElapsed += dt;
+      this.totalDistance += this.vehicle.speed * 18 * dt;
+      this.raceElapsed = Math.min(this.raceDuration, this.raceElapsed + dt);
 
       // Update active calibration challenge
       const current = this.challenges[this.challengeIdx];
@@ -328,16 +333,27 @@ class Game {
       this.ui.hazardBadge.className = "badge badge-normal";
     }
 
-    // Racing progress
+    // Racing progress tracker: distance, checkpoints, lap progress, remaining time
     const pct = Math.round(this.raceProgress * 100);
-    const stage = Math.min(3, Math.floor(this.raceProgress * 3) + 1);
-    const mins = String(Math.floor(this.raceElapsed / 60)).padStart(2, "0");
-    const secs = (this.raceElapsed % 60).toFixed(1).padStart(4, "0");
+    const lap = Math.min(3, Math.max(this.motorA.laps, this.motorB.laps) + 1);
+    const cp1Done = this.motorA.checkpoints[0] || this.motorB.checkpoints[0];
+    const cp2Done = this.motorA.checkpoints[1] || this.motorB.checkpoints[1];
+    const cpCount = (cp1Done ? 1 : 0) + (cp2Done ? 1 : 0);
 
-    this.ui.raceStage.textContent = `STAGE ${stage}/3`;
+    const remaining = Math.max(0, this.raceDuration - this.raceElapsed);
+    const mins = String(Math.floor(remaining / 60)).padStart(2, "0");
+    const secs = (remaining % 60).toFixed(1).padStart(4, "0");
+
+    this.ui.raceStage.textContent = `LAP ${lap}/3`;
     this.ui.raceFill.style.width = `${pct}%`;
     this.ui.racePct.textContent = `${pct}%`;
-    this.ui.raceTime.textContent = `${mins}:${secs}`;
+    if (this.ui.raceDistance) {
+      this.ui.raceDistance.textContent = `${this.totalDistance.toFixed(1)} m`;
+    }
+    if (this.ui.raceCheckpoints) {
+      this.ui.raceCheckpoints.textContent = `CP: ${cpCount}/2`;
+    }
+    this.ui.raceTime.textContent = `LEFT ${mins}:${secs}`;
 
     // Calibration challenge readout
     const current = this.challenges[this.challengeIdx];
